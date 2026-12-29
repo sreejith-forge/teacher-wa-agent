@@ -12,4 +12,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://teacher:teacher@localhost:5432/teacher_wa"
     redis_url: str = "redis://localhost:6379/0"
 
+    llm_provider: str = "gemini"
+    llm_api_key: str = ""
+    llm_model: str = ""
+    emergency_llm_model: str = ""
+    llm_base_url: str = ""
+
 settings = Settings()

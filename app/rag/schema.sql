@@ -57,3 +57,19 @@ CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_embedding
 CREATE INDEX IF NOT EXISTS idx_homework_grade_date
     ON homework_logs (grade, section, assigned_on DESC);
 
+CREATE TABLE IF NOT EXISTS pending_approvals (
+    id              TEXT PRIMARY KEY,               -- Short correlation ID, e.g. apr_8f3k2a
+    inbound_msg_id  TEXT NOT NULL,
+    parent_wa       TEXT NOT NULL,
+    intent          TEXT NOT NULL,
+    parent_text     TEXT NOT NULL,
+    draft_reply     TEXT NOT NULL,
+    final_reply     TEXT,
+    status          TEXT NOT NULL DEFAULT 'pending', -- pending | approved | edited | rejected
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_at      TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_pending_approvals_status
+    ON pending_approvals (status, created_at DESC);
+    
