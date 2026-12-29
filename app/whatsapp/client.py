@@ -10,6 +10,9 @@ class WhatsAppClient:
         self.phone_number_id = phone_number_id or settings.wa_phone_number_id
 
     def _headers(self) -> dict[str, str]:
+        token = (self.access_token or "").strip()
+        if not token:
+            raise RuntimeError("WhatsApp access token is missing (check wa_access_token / .env)")
         return {
             "Authorization": f"Bearer {self.access_token}",
             "Content-Type": "application/json",

@@ -6,10 +6,14 @@ from typing import Any
 
 from app.config import settings
 from app.whatsapp.parser import parse_whatsapp_message
+from app.whatsapp.client import WhatsAppClient
 from app.workers.queue import InboundQueue, MAIN_QUEUE_KEY
 from app.guardrails.emergency import evaluate_emergency
 from app.hitl.commands import parse_approval_command
 from app.hitl.store import create_approval, get_approval, resolve_approval
+from app.agent.graph import agent_graph
+
+wa_client = WhatsAppClient()
 
 logging.basicConfig(
     level=logging.INFO,

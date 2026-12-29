@@ -4,9 +4,13 @@ import json
 import logging
 import os
 import re
+import asyncio
+import httpx
 from dataclasses import dataclass
 from typing import Literal
 from app.llm.factory import get_llm_provider
+from app.config import settings
+from app.llm.base import ChatMessage
 
 import httpx
 
@@ -18,7 +22,7 @@ EMERGENCY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "medical",
         re.compile(
-            r"\b(fever|seizure|bleeding|injured|injury|hospital|ambulance|asthma|allergy|fainted|vomit|pani|chardi|mayakkam|thalakkarrakkam)\b",
+            r"\b(fever|seizure|bleeding|injured|injury|hospital|ambulance|asthma|allergy|fainted|vomit|pani|chardi|mayakkam|thalakkarrakkam|ശ്വാസതടസ്സം|തലകറങ്ങി|ബോധമില്ല|moocham mutt|inhaler)\b",
             re.I,
         ),
     ),
@@ -73,7 +77,7 @@ def check_emergency_regex(text: str) -> EmergencyDecision:
 async def classify_emergency_llm(
     text: str,
     *,
-    timeout_seconds: float = 4.0,
+    timeout_seconds: float = 8.0,
 ) -> EmergencyDecision:
     provider = get_llm_provider(model_override=settings.emergency_llm_model or None)
     system_prompt = (
@@ -86,22 +90,39 @@ async def classify_emergency_llm(
     )
 
     try:
-        result = await provider.complete(
-            [
-                ChatMessage(role="system", content=system_prompt),
-                ChatMessage(role="user", content=text),
-            ],
-            temperature=0.0,
-            json_mode=True,
-            timeout_seconds=timeout_seconds,
-        )
+        result = None
+        for attempt in range(2):
+            try:
+                result = await provider.complete(
+                    [
+                        ChatMessage(role="system", content=system_prompt),
+                        ChatMessage(role="user", content=text),
+                    ],
+                    temperature=0.0,
+                    json_mode=True,
+                    timeout_seconds=timeout_seconds,
+                )
+                break
+            except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:
+                is_retryable = isinstance(exc, httpx.TimeoutException) or exc.response.status_code in {
+                    429, 502, 503, 504
+                }
+                if attempt == 0 and is_retryable:
+                    logger.warning("Emergency LLM transient error (%s); retrying once...", exc)
+                    await asyncio.sleep(2.0)
+                    continue
+                raise
+
         data = json.loads(result.text)
         is_emergency = bool(data.get("is_emergency", False))
         confidence = float(data.get("confidence", 0.0))
         category = str(data.get("category", "none"))
         reason = str(data.get("reason", ""))
 
-        triggered = is_emergency or confidence >= 0.65
+        category = str(data.get("category", "none")).strip().lower()
+        valid_categories = {"medical", "safety", "urgent_pickup"}
+
+        triggered = is_emergency and (category in valid_categories) and (confidence >= 0.85)
         return EmergencyDecision(
             triggered=triggered,
             needs_teacher_review=False,

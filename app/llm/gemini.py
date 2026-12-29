@@ -15,7 +15,7 @@ class GeminiProvider:
         model: str | None = None,
         temperature: float = 0.0,
         json_mode: bool = False,
-        timeout_seconds: float = 10.0,
+        timeout_seconds: float = 30.0,
     ):
         target_model = model or self.default_model
         system_parts = [

@@ -3,8 +3,21 @@ from typing import Any
 
 from app.rag.db import get_conn
 
+
 def _new_approval_id() -> str:
     return f"apr_{secrets.token_hex(3)}"
+
+
+def get_approval(approval_id: str) -> dict[str, Any] | None:
+    sql = """
+        SELECT *
+        FROM pending_approvals
+        WHERE id = %s
+    """
+    with get_conn() as conn:
+        row = conn.execute(sql, (approval_id,)).fetchone()
+    return dict(row) if row else None
+
 
 def create_approval(
     *,
@@ -29,6 +42,7 @@ def create_approval(
         ).fetchone()
         conn.commit()
     return row["id"]
+
 
 def resolve_approval(
     approval_id: str,
